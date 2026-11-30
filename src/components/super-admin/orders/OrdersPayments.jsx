@@ -58,7 +58,6 @@ import { SalesCard, UpdatingPill, Skeleton, EmptyState, SectionError, StatusBadg
 import { SalesPagination } from "@/components/super-admin/sales/PurchaseTable";
 import SettingsLockGate, { isTestCodesLocked } from "@/components/super-admin/SettingsLockGate";
 import { trackEvent } from "@/lib/analytics";
-import { parseServerTime } from "@/lib/localTime";
 
 const PAGE_LIMIT = 20;
 const DEFAULT_PAYMENT_STATUSES = ["paid", "failed", "refunded", "partially_refunded", "open"];
@@ -564,12 +563,6 @@ const CANCEL_FEEDBACK_LABEL = {
   other: "Other",
 };
 
-// Day of the week the member cancelled, in the viewer's own time zone.
-function weekdayOf(raw) {
-  const d = parseServerTime(raw);
-  return d ? d.toLocaleDateString("en-US", { weekday: "long" }) : null;
-}
-
 function CancellationsTable({ rows, ...shell }) {
   return (
     <TableShell
@@ -599,16 +592,7 @@ function CancellationsTable({ rows, ...shell }) {
         const left = scheduled ? renewsIn(r.access_ends) : null;
         return (
           <tr key={r.id} className="border-t border-[#F5F7FA] align-top">
-            <td className={`${td} text-[#535359] whitespace-nowrap`}>
-              {r.canceled_at ? (
-                <>
-                  <div className="text-[#252525] font-medium">{weekdayOf(r.canceled_at)}</div>
-                  <div>{formatDate(r.canceled_at, true)}</div>
-                </>
-              ) : (
-                <Dash />
-              )}
-            </td>
+            <td className={`${td} text-[#535359] whitespace-nowrap`}>{r.canceled_at ? formatDate(r.canceled_at, true) : <Dash />}</td>
             <td className={`${td} max-w-[220px]`}>
               <Customer customer={r.customer} />
               {r.customer?.phone && <div className="text-[#535359] text-[11px] truncate">{r.customer.phone}</div>}
