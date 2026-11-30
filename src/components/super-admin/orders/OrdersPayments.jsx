@@ -578,7 +578,7 @@ function CancellationsTable({ rows, ...shell }) {
       minWidth="min-w-[1380px]"
       head={
         <>
-          <th scope="col" className={th}>Cancelled</th>
+          <th scope="col" className={th}>Cancelled on</th>
           <th scope="col" className={th}>Customer</th>
           <th scope="col" className={th}>Code</th>
           <th scope="col" className={th}>Facility</th>
@@ -652,6 +652,11 @@ function CancellationsTable({ rows, ...shell }) {
             </td>
             <td className={td}>
               <StatusBadge status={scheduled ? "active" : "cancelled"} />
+              {r.canceled_at && (
+                <div className="text-[11px] mt-1 whitespace-nowrap text-[#B5363A]">
+                  Cancelled on {weekdayOf(r.canceled_at)}, {formatDate(r.canceled_at)}
+                </div>
+              )}
               <div className={`text-[11px] mt-1 whitespace-nowrap ${scheduled ? "text-[#A66B00]" : "text-[#535359]"}`}>
                 {scheduled
                   ? `Until ${formatDate(r.access_ends)}${left ? ` (${left.text.toLowerCase()})` : ""}, won't renew`
