@@ -563,15 +563,49 @@ const CANCEL_FEEDBACK_LABEL = {
   other: "Other",
 };
 
+// Cancel times are shown in Texas time (US Central), where these members live.
+const TEXAS_TIME = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Chicago",
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZoneName: "short",
+});
+function formatTexasTime(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : TEXAS_TIME.format(d);
+}
+
+// Where the cancel came from. The backend sends cancel_source: "app" when the
+// mobile app saved a cancel reason / note, "stripe" for a cancel done in Stripe,
+// "automatic" when Stripe ended it (payment failed). Older backends without
+// cancel_source: a Stripe feedback / comment also means the app.
+const CANCEL_SOURCE = {
+  app: { label: "App", tone: "bg-[#EAF3FF] text-[#1F5FBF]" },
+  stripe: { label: "Stripe", tone: "bg-[#F1ECFF] text-[#5B3FC4]" },
+  automatic: { label: "Automatic", tone: "bg-[#FFF4E5] text-[#A66B00]" },
+};
+function cancelSource(r) {
+  if (r.cancel_source) return CANCEL_SOURCE[r.cancel_source] || null;
+  const c = r.cancellation;
+  if (r.app_cancel || c?.feedback || c?.comment) return CANCEL_SOURCE.app;
+  if (!c?.reason) return null;
+  if (c.reason === "payment_failed" || c.reason === "payment_disputed") return CANCEL_SOURCE.automatic;
+  return CANCEL_SOURCE.stripe;
+}
+
 function CancellationsTable({ rows, ...shell }) {
   return (
     <TableShell
       {...shell}
       empty={!rows?.length}
-      minWidth="min-w-[1380px]"
+      minWidth="min-w-[1500px]"
       head={
         <>
-          <th scope="col" className={th}>Cancelled</th>
+          <th scope="col" className={th}>Cancelled (Texas time)</th>
+          <th scope="col" className={th}>Cancelled from</th>
           <th scope="col" className={th}>Customer</th>
           <th scope="col" className={th}>Code</th>
           <th scope="col" className={th}>Facility</th>
@@ -590,9 +624,21 @@ function CancellationsTable({ rows, ...shell }) {
         const feedback = c?.feedback ? CANCEL_FEEDBACK_LABEL[c.feedback] || humanizeStatus(c.feedback) : null;
         const scheduled = r.cancel_state === "scheduled";
         const left = scheduled ? renewsIn(r.access_ends) : null;
+        const source = cancelSource(r);
+        const app = r.app_cancel;
+        const texas = r.canceled_at ? formatTexasTime(r.canceled_at) : null;
         return (
           <tr key={r.id} className="border-t border-[#F5F7FA] align-top">
-            <td className={`${td} text-[#535359] whitespace-nowrap`}>{r.canceled_at ? formatDate(r.canceled_at, true) : <Dash />}</td>
+            <td className={`${td} text-[#535359] whitespace-nowrap`} title={r.canceled_at || undefined}>
+              {texas || <Dash />}
+            </td>
+            <td className={`${td} whitespace-nowrap`}>
+              {source ? (
+                <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${source.tone}`}>{source.label}</span>
+              ) : (
+                <Dash />
+              )}
+            </td>
             <td className={`${td} max-w-[220px]`}>
               <Customer customer={r.customer} />
               {r.customer?.phone && <div className="text-[#535359] text-[11px] truncate">{r.customer.phone}</div>}
@@ -624,8 +670,10 @@ function CancellationsTable({ rows, ...shell }) {
               )}
             </td>
             <td className={`${td} max-w-[220px]`}>
-              {reason || feedback || c?.comment ? (
+              {reason || feedback || c?.comment || app ? (
                 <>
+                  {app?.reason && <div className="text-[#252525]">{humanizeStatus(app.reason)}</div>}
+                  {app?.note && <div className="text-[#535359] text-[11px] italic break-words">“{app.note}”</div>}
                   {reason && <div className="text-[#252525]">{reason}</div>}
                   {feedback && <div className="text-[#535359] text-[11px]">{feedback}</div>}
                   {c?.comment && <div className="text-[#535359] text-[11px] italic break-words">“{c.comment}”</div>}
