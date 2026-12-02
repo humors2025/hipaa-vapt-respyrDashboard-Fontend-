@@ -874,16 +874,18 @@ function UpcomingRenewalsTable({ rows, canRepair = false, ...shell }) {
         const expected = r.expected_charge;
         const credit = r.breath_credit;
         // Stripe set to charge something other than the member's entitled
-        // price (usually a dropped referral coupon) — flag it. Entitled price
-        // minus the breath credit is also healthy: in the last ~36h before
-        // renewal the credit job lowers Stripe's amount_due on purpose.
+        // price (usually a dropped referral coupon, which shows as list price)
+        // — flag it. Anything from "entitled price minus today's breath
+        // credit" up to the entitled price is healthy: the nightly credit job
+        // lowers Stripe's amount_due, and it can lag a reading day or two
+        // behind the live count shown here.
         const cents = (x) => Math.round(Number(x) * 100);
         const creditCents = credit ? cents(credit.amount) : 0;
         const mismatch =
           next &&
           expected &&
-          cents(next.amount) !== cents(expected.amount) &&
-          cents(next.amount) !== Math.max(0, cents(expected.amount) - creditCents);
+          (cents(next.amount) > cents(expected.amount) ||
+            cents(next.amount) < Math.max(0, cents(expected.amount) - creditCents));
         // A discount only exists when the member's price is below list price;
         // a code purchase at list price (e.g. the $1 test plan, where list and
         // referred were equal so no coupon was ever created) has nothing to
