@@ -58,7 +58,6 @@ import { SalesCard, UpdatingPill, Skeleton, EmptyState, SectionError, StatusBadg
 import { SalesPagination } from "@/components/super-admin/sales/PurchaseTable";
 import SettingsLockGate, { isTestCodesLocked } from "@/components/super-admin/SettingsLockGate";
 import { trackEvent } from "@/lib/analytics";
-import { parseServerTime } from "@/lib/localTime";
 
 const PAGE_LIMIT = 20;
 const DEFAULT_PAYMENT_STATUSES = ["paid", "failed", "refunded", "partially_refunded", "open"];
@@ -215,16 +214,6 @@ export function describePlan(r) {
 
 const th = "py-2.5 px-2.5 font-semibold whitespace-nowrap";
 const td = "py-2.5 px-2.5";
-
-// Member who cancelled, let the plan end, then bought again: counted as a
-// renewal (backend services/rejoinedMembers.js).
-export function RejoinedBadge({ date }) {
-  return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-[4px] whitespace-nowrap text-[#2F855A] bg-[#E6F6EC]">
-      Re-joined Again{date ? ` · ${formatDate(date)}` : ""}
-    </span>
-  );
-}
 
 export function TableShell({ loading, error, onRetry, empty, emptyMessage, updating, minWidth, head, children }) {
   if (error) return <SectionError message={error} onRetry={onRetry} />;
@@ -432,14 +421,7 @@ function PaymentsTable({ rows, ...shell }) {
             <td className={`${td} whitespace-nowrap`}>
               <CodeCell row={r} />
             </td>
-            <td className={`${td} text-[#535359] whitespace-nowrap`}>
-              {PAYMENT_TYPE_LABEL[r.type] || humanizeStatus(r.type)}
-              {r.rejoined && (
-                <div className="mt-1">
-                  <RejoinedBadge />
-                </div>
-              )}
-            </td>
+            <td className={`${td} text-[#535359] whitespace-nowrap`}>{PAYMENT_TYPE_LABEL[r.type] || humanizeStatus(r.type)}</td>
             <td className={`${td} text-[#535359] whitespace-nowrap`}>
               {r.period_start ? `${formatDate(r.period_start)} – ${formatDate(r.period_end)}` : <Dash />}
             </td>
@@ -521,9 +503,7 @@ function RenewalsTable({ rows, ...shell }) {
             <td className={`${td} max-w-[200px]`}>
               <FacilityAdmin facility={r.facility} />
             </td>
-            <td className={`${td} text-[#252525] whitespace-nowrap`}>
-              {r.rejoined ? <RejoinedBadge /> : r.renewal_number ? ordinal(r.renewal_number) : <Dash />}
-            </td>
+            <td className={`${td} text-[#252525] whitespace-nowrap`}>{r.renewal_number ? ordinal(r.renewal_number) : <Dash />}</td>
             <td className={`${td} text-[#535359] whitespace-nowrap`}>
               {r.period_start ? `${formatDate(r.period_start)} – ${formatDate(r.period_end)}` : <Dash />}
             </td>
@@ -564,12 +544,6 @@ const CANCEL_FEEDBACK_LABEL = {
   other: "Other",
 };
 
-// Day of the week the member cancelled, in the viewer's own time zone.
-function weekdayOf(raw) {
-  const d = parseServerTime(raw);
-  return d ? d.toLocaleDateString("en-US", { weekday: "long" }) : null;
-}
-
 function CancellationsTable({ rows, ...shell }) {
   return (
     <TableShell
@@ -599,16 +573,7 @@ function CancellationsTable({ rows, ...shell }) {
         const left = scheduled ? renewsIn(r.access_ends) : null;
         return (
           <tr key={r.id} className="border-t border-[#F5F7FA] align-top">
-            <td className={`${td} text-[#535359] whitespace-nowrap`}>
-              {r.canceled_at ? (
-                <>
-                  <div className="text-[#252525] font-medium">{weekdayOf(r.canceled_at)}</div>
-                  <div>{formatDate(r.canceled_at, true)}</div>
-                </>
-              ) : (
-                <Dash />
-              )}
-            </td>
+            <td className={`${td} text-[#535359] whitespace-nowrap`}>{r.canceled_at ? formatDate(r.canceled_at, true) : <Dash />}</td>
             <td className={`${td} max-w-[220px]`}>
               <Customer customer={r.customer} />
               {r.customer?.phone && <div className="text-[#535359] text-[11px] truncate">{r.customer.phone}</div>}
@@ -659,11 +624,6 @@ function CancellationsTable({ rows, ...shell }) {
                     ? `Ended ${formatDate(r.access_ends)}`
                     : "Ended"}
               </div>
-              {r.rejoined_at && (
-                <div className="mt-1">
-                  <RejoinedBadge date={r.rejoined_at} />
-                </div>
-              )}
             </td>
           </tr>
         );
@@ -874,18 +834,16 @@ function UpcomingRenewalsTable({ rows, canRepair = false, ...shell }) {
         const expected = r.expected_charge;
         const credit = r.breath_credit;
         // Stripe set to charge something other than the member's entitled
-        // price (usually a dropped referral coupon, which shows as list price)
-        // — flag it. Anything from "entitled price minus today's breath
-        // credit" up to the entitled price is healthy: the nightly credit job
-        // lowers Stripe's amount_due, and it can lag a reading day or two
-        // behind the live count shown here.
+        // price (usually a dropped referral coupon) — flag it. Entitled price
+        // minus the breath credit is also healthy: in the last ~36h before
+        // renewal the credit job lowers Stripe's amount_due on purpose.
         const cents = (x) => Math.round(Number(x) * 100);
         const creditCents = credit ? cents(credit.amount) : 0;
         const mismatch =
           next &&
           expected &&
-          (cents(next.amount) > cents(expected.amount) ||
-            cents(next.amount) < Math.max(0, cents(expected.amount) - creditCents));
+          cents(next.amount) !== cents(expected.amount) &&
+          cents(next.amount) !== Math.max(0, cents(expected.amount) - creditCents);
         // A discount only exists when the member's price is below list price;
         // a code purchase at list price (e.g. the $1 test plan, where list and
         // referred were equal so no coupon was ever created) has nothing to
