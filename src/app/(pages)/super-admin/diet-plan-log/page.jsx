@@ -34,7 +34,7 @@ const FILTERS = [
   { key: "skipped", label: "Not sent" },
 ];
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 30;
 
 const SOURCE_LABEL = {
   generator: "Reported by the generator",
