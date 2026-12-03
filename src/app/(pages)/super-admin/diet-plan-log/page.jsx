@@ -34,6 +34,8 @@ const FILTERS = [
   { key: "skipped", label: "Not sent" },
 ];
 
+const PAGE_SIZE = 30;
+
 const SOURCE_LABEL = {
   generator: "Reported by the generator",
   backend: "Rejected by our backend",
@@ -87,6 +89,7 @@ export default function DietPlanLogPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -116,6 +119,11 @@ export default function DietPlanLogPage() {
     setQ("");
   }, [runDate]);
 
+  // Back to the first page whenever the list being paged changes.
+  useEffect(() => {
+    setPage(1);
+  }, [runDate, filter, q, reloadKey]);
+
   const runs = data?.runs ?? [];
   const report = data?.report ?? null;
   const selected = report?.run_date || runDate;
@@ -130,6 +138,10 @@ export default function DietPlanLogPage() {
       return [c.name, c.profile_id, c.dietitian_id].some((v) => v && String(v).toLowerCase().includes(term));
     });
   }, [report, filter, q]);
+
+  const totalPages = Math.max(1, Math.ceil(clients.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageClients = clients.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const openProfile = (c) => {
     if (!c.profile_id) return;
@@ -326,7 +338,7 @@ export default function DietPlanLogPage() {
                             </td>
                           </tr>
                         ) : (
-                          clients.map((c) => (
+                          pageClients.map((c) => (
                             <tr key={`${c.profile_id}|${c.dietitian_id}`} className="border-b border-[#F0F2F5] align-top">
                               <td className="py-2.5 pr-3">
                                 <button
@@ -373,6 +385,35 @@ export default function DietPlanLogPage() {
                       </tbody>
                     </table>
                   </div>
+                  {clients.length > PAGE_SIZE ? (
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <span className="text-[#535359] text-[11px]">
+                        Showing {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, clients.length)} of{" "}
+                        {clients.length}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={currentPage <= 1}
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                          className="rounded-full border border-[#E1E6ED] text-[#535359] text-[11px] font-semibold px-3 py-1 disabled:opacity-40 cursor-pointer"
+                        >
+                          Prev
+                        </button>
+                        <span className="text-[#535359] text-[11px]">
+                          Page {currentPage} of {totalPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={currentPage >= totalPages}
+                          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                          className="rounded-full border border-[#E1E6ED] text-[#535359] text-[11px] font-semibold px-3 py-1 disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   <p className="text-[#A1A1A1] text-[11px]">
                     Test times are shown as stored on the test. &ldquo;Not sent&rdquo; clients tested in the window but the
                     generator is never given them (level 1, or the test has no macro summary).
