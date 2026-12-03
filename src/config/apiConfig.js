@@ -216,6 +216,8 @@ export const API_ENDPOINTS = {
     SUPERADMINORDERS: `/${API_VERSION}/dietitian/api/web/super-admin-orders`,
     // Client › Reading Tracker: days each paid profile took or missed a reading.
     SUPERADMINREADINGTRACKER: `/${API_VERSION}/dietitian/api/web/super-admin-reading-tracker`,
+    // Client › Diet plan log: who got the weekly diet plan, who did not and why.
+    SUPERADMINDIETPLANLOG: `/${API_VERSION}/dietitian/api/web/super-admin-diet-plan-log`,
     // Re-attach a subscription's own referral promo code in Stripe (super_admin).
     RESTORESUBSCRIPTIONDISCOUNT: `/${API_VERSION}/dietitian/api/web/restore-subscription-discount`,
     // FedEx tracking numbers on Orders › Shipping (save / remove / refresh status).
