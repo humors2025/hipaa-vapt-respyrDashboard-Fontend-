@@ -116,7 +116,14 @@ function useDietPlanAlert(pathname) {
   return alert;
 }
 
-function ErrorLabel({ title, compact = false }) {
+// Short word on the label, by the newest run's status.
+const DIET_PLAN_LABEL = {
+  failed: "Failed",
+  partial: "Partly failed",
+  no_run: "Not run",
+};
+
+function ErrorLabel({ title, status, compact = false }) {
   return (
     <span
       title={title}
@@ -124,7 +131,7 @@ function ErrorLabel({ title, compact = false }) {
         compact ? "text-[9px] px-1.5 py-[3px]" : "text-[10px] px-2 py-[3px]"
       }`}
     >
-      Error
+      {DIET_PLAN_LABEL[status] || "Check"}
     </span>
   );
 }
@@ -261,7 +268,7 @@ const handleLogout = async () => {
                         <span className="flex items-center gap-3">
                           <MonoIcon src={m.icon} color="#A1A1A1" alt={m.name} />
                           <span className="font-semibold text-[12px] text-[#A1A1A1]">{m.name}</span>
-                          {menuHasAlert(m) ? <ErrorLabel title={alertTitle} compact /> : null}
+                          {menuHasAlert(m) ? <ErrorLabel title={alertTitle} status={dietPlanAlert?.status} compact /> : null}
                         </span>
                         <svg
                           className={`w-3 h-3 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
@@ -289,7 +296,7 @@ const handleLogout = async () => {
                               }`}
                             >
                               {sub.name}
-                              {subHasAlert(sub) ? <ErrorLabel title={alertTitle} compact /> : null}
+                              {subHasAlert(sub) ? <ErrorLabel title={alertTitle} status={dietPlanAlert?.status} compact /> : null}
                             </Link>
                           );
                         })}
@@ -356,7 +363,7 @@ const handleLogout = async () => {
                       <span className="font-semibold text-[12px]" style={{ color }}>
                         {m.name}
                       </span>
-                      {menuHasAlert(m) ? <ErrorLabel title={alertTitle} compact /> : null}
+                      {menuHasAlert(m) ? <ErrorLabel title={alertTitle} status={dietPlanAlert?.status} compact /> : null}
                       <svg
                         className={`w-3 h-3 ms-1 -me-0.5 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
                         aria-hidden="true"
@@ -395,7 +402,7 @@ const handleLogout = async () => {
                                   }`}
                                 >
                                   {sub.name}
-                                  {subHasAlert(sub) ? <ErrorLabel title={alertTitle} /> : null}
+                                  {subHasAlert(sub) ? <ErrorLabel title={alertTitle} status={dietPlanAlert?.status} /> : null}
                                 </Link>
                               </li>
                             );
