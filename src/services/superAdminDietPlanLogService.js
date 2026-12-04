@@ -25,3 +25,13 @@ export const fetchDietPlanLogService = async ({ runDate = "", days = 84 } = {}) 
     body: JSON.stringify({ ...(runDate ? { run_date: runDate } : {}), days }),
     timeoutMs: 29000,
   });
+
+// Newest run only, for the error label in the Super Admin header.
+// → { status, today, latest: { run_date, status, has_error, clients_sent,
+//                              plans_saved, week_start_date } | null }
+export const fetchDietPlanStatusService = async () =>
+  apiFetcher(API_ENDPOINTS.SALES.SUPERADMINDIETPLANLOG, {
+    method: "POST",
+    body: JSON.stringify({ status_only: true }),
+    timeoutMs: 15000,
+  });
