@@ -116,13 +116,18 @@ function useDietPlanAlert(pathname) {
   return alert;
 }
 
-// Red dot (no text) when the newest diet-plan run needs attention. The reason
-// is in the hover title and, for screen readers, in a visually hidden span.
+// Red "!" badge when the newest diet-plan run needs attention. The reason is
+// in the hover title and, for screen readers, in a visually hidden span.
 function ErrorLabel({ title, compact = false }) {
-  const size = compact ? "w-2 h-2" : "w-2.5 h-2.5";
+  const size = compact ? "w-[14px] h-[14px] text-[10px]" : "w-4 h-4 text-[11px]";
   return (
     <span title={title} className="inline-flex items-center justify-center">
-      <span className={`relative inline-flex ${size} rounded-full bg-[#E74C3C]`} aria-hidden="true" />
+      <span
+        className={`inline-flex items-center justify-center ${size} rounded-full bg-[#E74C3C] text-white font-bold leading-none`}
+        aria-hidden="true"
+      >
+        !
+      </span>
       <span className="sr-only">{title}</span>
     </span>
   );
