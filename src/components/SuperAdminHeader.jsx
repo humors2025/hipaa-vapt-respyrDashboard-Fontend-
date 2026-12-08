@@ -8,6 +8,7 @@ import { logoutService } from "@/services/authService";
 import { ROLES } from "@/lib/user";
 import { toast } from "sonner";
 import RoleSwitcher, { isSwitchedView } from "@/components/RoleSwitcher";
+import { fetchDietPlanStatusService } from "@/services/superAdminDietPlanLogService";
 
 const MonoIcon = ({ src, size = 20, color = "#A1A1A1", alt = "" }) => (
   <span
@@ -43,6 +44,7 @@ const MENU = [
       { name: "Client Directory", path: "/super-admin/client-directory" },
       { name: "All Clients", path: "/super-admin/all-clients" },
       { name: "Reading Tracker", path: "/super-admin/reading-tracker" },
+      { name: "Diet plan log", path: "/super-admin/diet-plan-log", alertKey: "dietPlan" },
     ],
   },
   { name: "TA Analytics",    icon: "/icons/hugeicons_note-01.svg",        path: "/super-admin/analytics" },
@@ -66,6 +68,71 @@ const DROPDOWN_MENU = [
   { name: "Settings",  icon: "/icons/hugeicons_settings-03.svg",  path: "/super-admin/settings" },
 ];
 
+// Latest diet-plan run status, cached for the tab so the header does not ask
+// on every page change. The Diet plan log page itself always shows fresh data.
+const DIET_PLAN_STATUS_KEY = "sa_diet_plan_status";
+const DIET_PLAN_STATUS_TTL_MS = 10 * 60 * 1000;
+
+const DIET_PLAN_ERROR_TEXT = {
+  failed: "Last diet plan run failed",
+  partial: "Last diet plan run partly failed",
+  no_run: "Diet plan generator did not run",
+};
+
+function useDietPlanAlert(pathname) {
+  const [alert, setAlert] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const onLogPage = pathname?.startsWith("/super-admin/diet-plan-log");
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(DIET_PLAN_STATUS_KEY) || "null");
+      if (cached && !onLogPage && Date.now() - cached.at < DIET_PLAN_STATUS_TTL_MS) {
+        setAlert(cached.latest?.has_error ? cached.latest : null);
+        return undefined;
+      }
+    } catch {
+      // ignore a bad cache entry and ask again
+    }
+    fetchDietPlanStatusService()
+      .then((res) => {
+        if (cancelled) return;
+        const latest = res?.latest || null;
+        try {
+          sessionStorage.setItem(DIET_PLAN_STATUS_KEY, JSON.stringify({ at: Date.now(), latest }));
+        } catch {
+          // storage full or blocked: just skip the cache
+        }
+        setAlert(latest?.has_error ? latest : null);
+      })
+      .catch(() => {
+        // No label when the status cannot be read (e.g. older backend).
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  return alert;
+}
+
+// Red "!" badge when the newest diet-plan run needs attention. The reason is
+// in the hover title and, for screen readers, in a visually hidden span.
+function ErrorLabel({ title, compact = false }) {
+  const size = compact ? "w-[14px] h-[14px] text-[10px]" : "w-4 h-4 text-[11px]";
+  return (
+    <span title={title} className="inline-flex items-center justify-center">
+      <span
+        className={`inline-flex items-center justify-center ${size} rounded-full bg-[#E74C3C] text-white font-bold leading-none`}
+        aria-hidden="true"
+      >
+        !
+      </span>
+      <span className="sr-only">{title}</span>
+    </span>
+  );
+}
+
 export default function SuperAdminHeader() {
   const pathname = usePathname();
   const router = useRouter();
@@ -80,6 +147,12 @@ export default function SuperAdminHeader() {
   // hold the last dropdown rendered, so pointer-down on any other dropdown's
   // links would count as "outside" and close it before the click fired.
   const submenuRefs = useRef({});
+  const dietPlanAlert = useDietPlanAlert(pathname);
+  const alertTitle = dietPlanAlert
+    ? `${DIET_PLAN_ERROR_TEXT[dietPlanAlert.status] || "Diet plan run has errors"} (${dietPlanAlert.run_date})`
+    : "";
+  const subHasAlert = (sub) => sub.alertKey === "dietPlan" && !!dietPlanAlert;
+  const menuHasAlert = (m) => !!m.submenu?.some(subHasAlert);
   const mobileMenuRef = useRef(null);
 
   useEffect(() => {
@@ -192,6 +265,7 @@ const handleLogout = async () => {
                         <span className="flex items-center gap-3">
                           <MonoIcon src={m.icon} color="#A1A1A1" alt={m.name} />
                           <span className="font-semibold text-[12px] text-[#A1A1A1]">{m.name}</span>
+                          {menuHasAlert(m) ? <ErrorLabel title={alertTitle} compact /> : null}
                         </span>
                         <svg
                           className={`w-3 h-3 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
@@ -214,11 +288,12 @@ const handleLogout = async () => {
                                 setActive(sub.path);
                                 setIsMobileMenuOpen(false);
                               }}
-                              className={`flex items-center w-full pl-12 pr-4 py-2.5 rounded-[10px] hover:bg-gray-100 font-semibold text-[12px] ${
+                              className={`flex items-center gap-2 w-full pl-12 pr-4 py-2.5 rounded-[10px] hover:bg-gray-100 font-semibold text-[12px] ${
                                 subActive ? "text-[#308BF9]" : "text-[#A1A1A1]"
                               }`}
                             >
                               {sub.name}
+                              {subHasAlert(sub) ? <ErrorLabel title={alertTitle} compact /> : null}
                             </Link>
                           );
                         })}
@@ -285,6 +360,7 @@ const handleLogout = async () => {
                       <span className="font-semibold text-[12px]" style={{ color }}>
                         {m.name}
                       </span>
+                      {menuHasAlert(m) ? <ErrorLabel title={alertTitle} compact /> : null}
                       <svg
                         className={`w-3 h-3 ms-1 -me-0.5 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
                         aria-hidden="true"
@@ -318,11 +394,12 @@ const handleLogout = async () => {
                                     setActive(sub.path);
                                     setOpenSubmenu(null);
                                   }}
-                                  className={`inline-flex items-center w-full p-2 rounded hover:bg-gray-100 font-semibold text-[12px] ${
+                                  className={`inline-flex items-center justify-between gap-2 w-full p-2 rounded hover:bg-gray-100 font-semibold text-[12px] ${
                                     subActive ? "text-[#308BF9]" : "text-[#A1A1A1] hover:text-[#252525]"
                                   }`}
                                 >
                                   {sub.name}
+                                  {subHasAlert(sub) ? <ErrorLabel title={alertTitle} /> : null}
                                 </Link>
                               </li>
                             );
