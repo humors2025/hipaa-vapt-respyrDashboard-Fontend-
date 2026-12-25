@@ -117,20 +117,30 @@ export function persistLoginResponse(res) {
   }
 }
 
-// Persist ONLY the rotated tokens from a refresh-token response. Unlike
-// persistLoginResponse this deliberately leaves the `user`/`dietician` cookies
-// untouched — the refresh JWT carries less profile detail than the login
-// payload, so we keep the identity cookies set at login time.
+// Identity cookies that must last as long as the login itself.
+const IDENTITY_COOKIES = ["user", "dietician", "original_user"];
+
+// Store a renewed access token. The identity cookies keep their VALUES (the
+// Switch menu puts the switched user there while the token stays the super
+// admin's) but get a new 7-day expiry; before, they ran out 7 days after login
+// while the session went on. They are rebuilt from the token only when one is
+// missing, or when a view-as token was replaced by the super admin's own.
 export function persistRefreshedTokens(res) {
   if (!res?.access_token) return;
 
-  cookieManager.set("access_token", res.access_token);
+  const previous = cookieManager.get("access_token");
+  const wasViewAs = Boolean(previous && decodeJwtPayload(previous)?.impersonated_by);
 
-  // if (res.refresh_token) {
-  //   cookieManager.set("refresh_token", res.refresh_token, {
-  //     expires: res.refresh_expires_in ? res.refresh_expires_in / 86400 : 30,
-  //   });
-  // }
+  if (wasViewAs || !cookieManager.get("user") || !cookieManager.get("dietician")) {
+    persistLoginResponse({ access_token: res.access_token });
+    return;
+  }
+
+  cookieManager.set("access_token", res.access_token);
+  for (const name of IDENTITY_COOKIES) {
+    const value = cookieManager.get(name);
+    if (value) cookieManager.set(name, value);
+  }
 }
 
 // Pick the route a logged-in user should land on based on their role.
@@ -229,7 +239,7 @@ function normalizeRole(role) {
   return ROLE_ALIASES[cleanRole] || ROLES.TRAINER;
 }
 
-function decodeJwtPayload(token) {
+export function decodeJwtPayload(token) {
   try {
     if (!token || typeof token !== "string") return null;
 

@@ -163,7 +163,8 @@ export const API_ENDPOINTS = {
     INVITEPREVIEW: `/${API_VERSION}/dietitian/api/web/invite-preview`,
 
     // Internal Next.js API routes (relative — not prefixed with API_BASE_URL)
-    LISTUSERSINTERNAL: `/${API_VERSION}/dietitian/api/web/list-users`
+    LISTUSERSINTERNAL: "/api/admin/list-users",
+    TRAINERCLIENTSINTERNAL: "/api/admin/trainer-clients"
   },
 
   // Gym referral commission programme (facilities, splits, Stripe, ledger).
