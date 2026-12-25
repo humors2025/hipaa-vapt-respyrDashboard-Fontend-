@@ -7,6 +7,8 @@ import {
   fetchDownstreamUsersService,
 } from "@/services/authService";
 import { getCurrentUser } from "@/lib/user";
+import { authFetch } from "@/config/fetcher";
+import { API_ENDPOINTS } from "@/config/apiConfig";
 import { zoneLabel } from "@/lib/utils";
 
 export default function SuperAdminClientsPage() {
@@ -20,7 +22,7 @@ export default function SuperAdminClientsPage() {
     const result = [];
     let page = 1;
     while (true) {
-      const res = await fetch("/api/admin/trainer-clients", {
+      const res = await authFetch(API_ENDPOINTS.ADMINPANEL.TRAINERCLIENTSINTERNAL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dietician_id: did, page }),

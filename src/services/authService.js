@@ -1,7 +1,7 @@
 
 // services/authService.js
 
-import { apiFetcher } from "../config/fetcher";
+import { apiFetcher, authFetch } from "../config/fetcher";
 import { API_ENDPOINTS } from "../config/apiConfig";
 import { cookieManager } from "../lib/cookies";
 import Cookies from "js-cookie";
@@ -1741,14 +1741,9 @@ export const fetchDownstreamUsersService = async (actorUserId) => {
     throw new Error("Actor user ID missing.");
   }
 
-  const accessToken = Cookies.get("access_token");
-
-  const res = await fetch(API_ENDPOINTS.ADMINPANEL.LISTUSERSINTERNAL, {
+  const res = await authFetch(API_ENDPOINTS.ADMINPANEL.LISTUSERSINTERNAL, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ actor_user_id: actorUserId }),
   });
 

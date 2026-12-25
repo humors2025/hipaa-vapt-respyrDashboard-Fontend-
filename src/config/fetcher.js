@@ -1,7 +1,7 @@
 // config/fetcher.js
 import Cookies from "js-cookie";
 import { API_BASE_URL, API_ENDPOINTS } from "./apiConfig";
-import { refreshAccessToken, clearAuthAndRedirect } from "../lib/tokenRefresh";
+import { renewIfExpiring, renewSession, clearAuthAndRedirect } from "../lib/tokenRefresh";
 
 // Endpoints that must NEVER trigger the refresh-and-retry flow: a 401 here is a
 // real credential failure (bad login, dead refresh token), not an expired
@@ -11,6 +11,46 @@ const NO_REFRESH_ENDPOINTS = [
   API_ENDPOINTS.AUTH.REFRESH_TOKEN,
    API_ENDPOINTS.AUTH.LOGOUT,
 ];
+
+// Sends a request with the access token, renewing the token first when it is
+// about to expire, and once more (then resending) if the server answers 401.
+// send(token) must build and send the request.
+async function sendWithAuth(send) {
+  await renewIfExpiring();
+  const token = Cookies.get("access_token");
+  const res = await send(token);
+  if (res.status !== 401) return res;
+
+  const result = await renewSession(token);
+  if (result.status === "renewed") return send(result.token);
+  if (result.status === "ended") {
+    clearAuthAndRedirect();
+    return res;
+  }
+
+  // Not logged in, or running on the server: nothing to renew, keep the 401.
+  if (!token) return res;
+
+  // Server not reachable: still logged in, so the user can simply try again.
+  const error = new Error("Connection problem. Please try again.");
+  error.status = 503;
+  error.isApiError = true;
+  throw error;
+}
+
+// fetch() with the access token and the same renewal as apiFetcher, for our own
+// /api/* routes. Returns the raw Response.
+export function authFetch(url, options = {}) {
+  return sendWithAuth((token) =>
+    fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+  );
+}
 
 export async function apiFetcher(endpoint, options = {}) {
   const { timeoutMs, ...fetchOptions } = options;
@@ -66,22 +106,10 @@ export async function apiFetcher(endpoint, options = {}) {
   };
 
   try {
-    let res = await doFetch();
-
-    // Access token likely expired → refresh once and retry the original call.
-    if (
-      res.status === 401 &&
-      !NO_REFRESH_ENDPOINTS.some((e) => endpoint.startsWith(e))
-    ) {
-      const newToken = await refreshAccessToken();
-
-      if (newToken) {
-        res = await doFetch(newToken);
-      } else {
-        // Refresh failed: session is unrecoverable. Clear and bounce to login.
-        clearAuthAndRedirect();
-      }
-    }
+    const skipRenewal = NO_REFRESH_ENDPOINTS.some((e) => endpoint.startsWith(e));
+    // Passing the token replaces any copy the caller put in its own headers,
+    // which may have been read before the renewal.
+    const res = skipRenewal ? await doFetch() : await sendWithAuth(doFetch);
 
     // Check content type and content length before parsing JSON
     const contentType = res.headers.get("content-type");
