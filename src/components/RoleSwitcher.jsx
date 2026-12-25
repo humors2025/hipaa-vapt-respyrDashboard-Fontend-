@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { cookieManager } from "@/lib/cookies";
+import { authFetch } from "@/config/fetcher";
+import { API_ENDPOINTS } from "@/config/apiConfig";
 import { getCurrentUser, ROLES } from "@/lib/user";
 import { fetchTrainerAdminListService } from "@/services/authService";
 import { ArrowLeftRight } from "lucide-react";
@@ -96,7 +98,7 @@ export default function RoleSwitcher({ currentRole }) {
       const partnerCode = currentUser?.partner_code;
       if (partnerCode) {
         try {
-          const clientRes = await fetch("/api/admin/trainer-clients", {
+          const clientRes = await authFetch(API_ENDPOINTS.ADMINPANEL.TRAINERCLIENTSINTERNAL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dietician_id: partnerCode, page: 1 }),
